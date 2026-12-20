@@ -1,0 +1,238 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="light">
+<meta name="darkreader-lock">
+<title>TendTask: a task board your AI agents run, and ask you first</title>
+<meta name="description" content="TendTask is a task board for your Mac that ChatGPT and Claude can run. They plan, sort and move your tasks one question at a time, and nothing changes until you say yes.">
+<link rel="icon" href="favicon.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Young+Serif&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --sage: #E4EAE2;
+    --sage-deep: #D3DCD1;
+    --paper: #F3F6F1;
+    --ink: #1B201C;
+    --stem: #2F5A43;
+    --rose: #B0284F;
+    --leaf: #5F6D64;
+    --serif: "Young Serif", Georgia, serif;
+    --sans: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Helvetica Neue", sans-serif;
+  }
+  * { box-sizing: border-box; }
+  html { background: var(--sage); color: var(--ink); }
+  body { margin: 0; font: 17px/1.55 var(--sans); -webkit-font-smoothing: antialiased; }
+  a { color: inherit; }
+  :focus-visible { outline: 3px solid var(--rose); outline-offset: 3px; border-radius: 6px; }
+
+  .wrap { width: min(1120px, 100% - 48px); margin-inline: auto; }
+
+  header.top { display: flex; align-items: center; justify-content: space-between; padding-block: 22px; }
+  .brand { display: flex; align-items: center; gap: 10px; text-decoration: none; font: 22px var(--serif); }
+  .brand img { width: 36px; height: 36px; }
+  .top nav a { text-decoration: none; color: var(--leaf); font-size: 15px; }
+  .top nav a:hover { color: var(--ink); }
+
+  .get { display: inline-flex; align-items: center; gap: 10px; background: var(--ink); color: var(--paper);
+         text-decoration: none; font-weight: 600; font-size: 17px; padding: 14px 22px; border-radius: 14px; }
+  .get:hover { background: var(--stem); }
+  .get svg { width: 18px; height: 18px; }
+  .fine { color: var(--leaf); font-size: 14px; margin-top: 12px; }
+
+  /* Hero */
+  .hero { display: grid; grid-template-columns: minmax(0, 1.05fr) minmax(0, 1fr); gap: 56px; align-items: center; padding-block: 48px 88px; }
+  h1 { font: 400 clamp(44px, 6vw, 76px)/1.02 var(--serif); letter-spacing: -0.02em; margin: 0 0 24px; max-width: 11ch; }
+  .lede { font-size: 20px; max-width: 34em; margin: 0 0 32px; color: #333b35; }
+
+  /* The live check-in: the one loud thing on the page */
+  .scene { background: var(--paper); border-radius: 22px; padding: 22px; box-shadow: 0 1px 0 #fff inset, 0 30px 60px -30px rgba(27,32,28,.35); }
+  .ask { display: grid; grid-template-columns: 34px 1fr; gap: 12px; background: #fff; border-radius: 16px; padding: 16px; margin-bottom: 18px; }
+  .ask .who { width: 34px; height: 34px; border-radius: 50%; background: var(--stem); display: grid; place-items: center; }
+  .ask .who svg { width: 18px; fill: var(--paper); }
+  .ask p { margin: 0 0 12px; font-size: 16px; }
+  .ask small { display: block; color: var(--leaf); font-size: 13px; margin-bottom: 4px; }
+  .ask .choices { display: flex; gap: 8px; flex-wrap: wrap; }
+  .ask button { font: 600 14px var(--sans); border: 0; border-radius: 10px; padding: 9px 14px; cursor: pointer; background: var(--sage); color: var(--ink); }
+  .ask button.yes { background: var(--rose); color: #fff; }
+  .ask button:disabled { opacity: .45; cursor: default; }
+  .ask .said { color: var(--stem); font-weight: 600; font-size: 14px; min-height: 1.4em; }
+
+  .board { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; }
+  .lane { background: var(--sage); border-radius: 12px; padding: 10px; min-height: 196px; }
+  .lane h3 { font: 600 13px var(--sans); margin: 2px 4px 10px; display: flex; justify-content: space-between; color: #333b35; }
+  .lane h3 span { color: var(--leaf); font-weight: 500; }
+  .card { background: #fff; border-radius: 9px; padding: 9px 10px; font-size: 13px; line-height: 1.3; margin-bottom: 8px; }
+  .card b { display: block; font-size: 11px; color: var(--leaf); font-weight: 600; margin-bottom: 2px; }
+  .card.stuck { box-shadow: 0 0 0 2px var(--rose); }
+  .card.moved { animation: land .5s ease-out; }
+  @keyframes land { from { transform: translateY(-10px); opacity: 0; } }
+
+  /* Questions */
+  section.qs { padding-block: 72px; border-top: 1px solid var(--sage-deep); }
+  h2 { font: 400 clamp(30px, 3.6vw, 44px)/1.1 var(--serif); margin: 0 0 14px; max-width: 18ch; }
+  .intro { max-width: 36em; color: #333b35; margin: 0 0 40px; }
+  .qs ul { list-style: none; padding: 0; margin: 0; columns: 2; column-gap: 48px; }
+  .qs li { break-inside: avoid; padding: 16px 0 16px 22px; border-bottom: 1px solid var(--sage-deep); position: relative; font-size: 17px; }
+  .qs li::before { content: ""; position: absolute; left: 0; top: 25px; width: 8px; height: 8px; border-radius: 50%; background: var(--rose); }
+
+  /* Goals */
+  section.goals { padding-block: 72px; display: grid; grid-template-columns: 1fr 1.1fr; gap: 56px; align-items: start; border-top: 1px solid var(--sage-deep); }
+  blockquote { margin: 0; background: var(--stem); color: var(--paper); border-radius: 22px; padding: 32px 34px; font: 400 26px/1.3 var(--serif); }
+  blockquote footer { font: 15px var(--sans); color: #c6d6cb; margin-top: 18px; }
+
+  /* Where it works */
+  section.where { padding-block: 72px; border-top: 1px solid var(--sage-deep); }
+  .where dl { display: grid; grid-template-columns: repeat(3, 1fr); gap: 40px; margin: 0; }
+  .where dt { font: 400 22px var(--serif); margin-bottom: 8px; }
+  .where dd { margin: 0; color: #333b35; }
+
+  section.end { padding-block: 64px 96px; border-top: 1px solid var(--sage-deep); display: flex; align-items: center; justify-content: space-between; gap: 32px; flex-wrap: wrap; }
+  .end h2 { margin: 0; }
+  footer.foot { padding-block: 28px; color: var(--leaf); font-size: 14px; border-top: 1px solid var(--sage-deep); display: flex; justify-content: space-between; flex-wrap: wrap; gap: 12px; }
+
+  @media (max-width: 880px) {
+    .hero, section.goals { grid-template-columns: minmax(0, 1fr); gap: 40px; }
+    .qs ul { columns: 1; }
+    .where dl { grid-template-columns: 1fr; gap: 28px; }
+  }
+  @media (max-width: 480px) {
+    .board { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    .lane.done { display: none; }
+  }
+  @media (prefers-reduced-motion: reduce) { .card.moved { animation: none; } }
+</style>
+</head>
+<body>
+<header class="top wrap">
+  <a class="brand" href="./"><img src="icon.png" alt="">TendTask</a>
+  <nav><a href="https://github.com/seifelesllamseif/tendtask-releases/releases">All versions</a></nav>
+</header>
+
+<main>
+  <div class="hero wrap">
+    <div>
+      <h1>Your agents do the work. They ask you first.</h1>
+      <p class="lede">TendTask is a task board for your Mac that ChatGPT and Claude can run. They plan your day, sort your Inbox and move your tasks, one question at a time, and nothing changes until you say yes.</p>
+      <a class="get dl" href="https://github.com/seifelesllamseif/tendtask-releases/releases/latest">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M12 3a1 1 0 0 1 1 1v9.6l3.3-3.3a1 1 0 1 1 1.4 1.4l-5 5a1 1 0 0 1-1.4 0l-5-5a1 1 0 1 1 1.4-1.4l3.3 3.3V4a1 1 0 0 1 1-1zM5 19h14a1 1 0 1 1 0 2H5a1 1 0 1 1 0-2z"/></svg>
+        Download for Mac
+      </a>
+      <p class="fine"><span class="ver">Version 0.3.0</span>, free. Needs a Mac with Apple silicon and macOS 15 or later. Notarized by Apple.</p>
+    </div>
+
+    <div class="scene" aria-label="Example: an agent asks before moving a task">
+      <div class="ask" role="group" aria-labelledby="q">
+        <div class="who"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2c1 3 4 4 4 8a4 4 0 0 1-8 0c0-4 3-5 4-8zm-1 14h2v6h-2z"/></svg></div>
+        <div>
+          <small>Your agent</small>
+          <p id="q">“Draft the client report” has sat in Doing for 6 days with no change. Still on it, or should it go back?</p>
+          <div class="choices">
+            <button class="yes" data-say="Moved it back to To Do.">Move it back</button>
+            <button data-say="Okay, I’ll leave it in Doing.">Still on it</button>
+            <button data-say="I’ll ask again tomorrow.">Not now</button>
+          </div>
+          <div class="said" aria-live="polite"></div>
+        </div>
+      </div>
+      <div class="board">
+        <div class="lane todo"><h3>To Do <span>2</span></h3>
+          <div class="card"><b>WORK-14</b>Send the invoice</div>
+          <div class="card"><b>HOME-3</b>Call the dentist</div>
+        </div>
+        <div class="lane doing"><h3>Doing <span>2</span></h3>
+          <div class="card stuck" id="stuck"><b>WORK-9</b>Draft the client report</div>
+          <div class="card"><b>LEARN-2</b>German: lesson 4</div>
+        </div>
+        <div class="lane done"><h3>Done <span>1</span></h3>
+          <div class="card"><b>HOME-1</b>Renew the passport</div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <section class="qs wrap">
+    <h2>It notices, then asks one thing</h2>
+    <p class="intro">When you open a chat, your agent checks the board and brings up what needs you. These are real questions TendTask hands it. You answer in a word; the agent does the clicking.</p>
+    <ul>
+      <li>Nothing is planned for today. Shall I plan these three, about 2h 30m?</li>
+      <li>Today adds up to 9 hours, more than a working day. Move two tasks to tomorrow?</li>
+      <li>“Call the dentist” is waiting in the Inbox. Which project should it go to?</li>
+      <li>Three tasks on Today have no estimate. How long will each take? I can guess if you like.</li>
+      <li>Doing has 4 tasks, over your limit of 3. Which can wait?</li>
+      <li>“Water the plants” was done late the last 3 times. Count each next time from the day it’s done instead?</li>
+      <li>You’ve made “Weekly review” 4 times. Save it as a template?</li>
+      <li>You finished “Basics” of Learn German. Want me to detail the next stage now?</li>
+    </ul>
+  </section>
+
+  <section class="goals wrap">
+    <div>
+      <h2>Big goals get a coach that says no</h2>
+      <p class="intro">Tell it you want to learn German, get fit or ship a side project. It asks why, where you’re starting and how many hours you have, then plans stages and steps. If the goal doesn’t fit your week, it tells you with numbers before anything is made.</p>
+    </div>
+    <blockquote>
+      “That makes 7h a week of goals, more than the 5h a week you have. It also overlaps Learn German, already in progress: doing both at once usually slows both.”
+      <footer>The coach, when asked for German and French at once</footer>
+    </blockquote>
+  </section>
+
+  <section class="where wrap">
+    <h2>Works where you already are</h2>
+    <p class="intro">The board is a real Mac app you can use with the mouse too. Agents reach it through the same tools.</p>
+    <dl>
+      <div><dt>ChatGPT and Claude</dt><dd>Connect either one and it can read your board, plan with you and make the changes you agree to.</dd></div>
+      <div><dt>Siri and Shortcuts</dt><dd>Add a task, ask what’s on today or tick one off, from your Mac or iPhone.</dd></div>
+      <div><dt>Stays on your Mac</dt><dd>No account and no cloud. Your board is a file on your Mac, and connecting anything is your choice.</dd></div>
+    </dl>
+  </section>
+
+  <section class="end wrap">
+    <h2>Let your agents tend the board.</h2>
+    <div>
+      <a class="get dl" href="https://github.com/seifelesllamseif/tendtask-releases/releases/latest">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M12 3a1 1 0 0 1 1 1v9.6l3.3-3.3a1 1 0 1 1 1.4 1.4l-5 5a1 1 0 0 1-1.4 0l-5-5a1 1 0 1 1 1.4-1.4l3.3 3.3V4a1 1 0 0 1 1-1zM5 19h14a1 1 0 1 1 0 2H5a1 1 0 1 1 0-2z"/></svg>
+        Download for Mac
+      </a>
+      <p class="fine">Open the DMG and drag TendTask to Applications.</p>
+    </div>
+  </section>
+</main>
+
+<footer class="foot wrap">
+  <span>© 2026 Dicey Together</span>
+  <span>Updates arrive in the app by themselves.</span>
+</footer>
+
+<script>
+  // The download buttons point at the newest DMG; without the API they still open the latest release.
+  fetch("https://api.github.com/repos/seifelesllamseif/tendtask-releases/releases/latest")
+    .then(r => r.ok ? r.json() : null)
+    .then(rel => {
+      const dmg = rel && rel.assets.find(a => a.name.endsWith(".dmg"));
+      if (!dmg) return;
+      document.querySelectorAll("a.dl").forEach(a => a.href = dmg.browser_download_url);
+      document.querySelector(".ver").textContent = "Version " + rel.tag_name.replace(/^v/, "") + ", " + (dmg.size / 1e6).toFixed(1) + " MB";
+    })
+    .catch(() => {});
+
+  // The check-in: an answer does what it says, once.
+  const buttons = document.querySelectorAll(".ask button");
+  buttons.forEach(b => b.addEventListener("click", () => {
+    document.querySelector(".said").textContent = b.dataset.say;
+    buttons.forEach(x => x.disabled = true);
+    const card = document.getElementById("stuck");
+    card.classList.remove("stuck");
+    if (b.classList.contains("yes")) {
+      card.classList.add("moved");
+      document.querySelector(".lane.todo").append(card);
+      document.querySelector(".lane.todo h3 span").textContent = "3";
+      document.querySelector(".lane.doing h3 span").textContent = "1";
+    }
+  }));
+</script>
+</body>
+</html>
